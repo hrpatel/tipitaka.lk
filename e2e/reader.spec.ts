@@ -128,6 +128,29 @@ test('infinite scroll loads more pages', async ({ page }) => {
   await expect.poll(() => sections.count()).toBeGreaterThan(2)
 })
 
+test('?whole=1 loads the whole text at once (a direct link)', async ({ page }) => {
+  await page.goto('/dn-1?whole=1')
+  await expect(page.locator('[data-testid="text-tab"]:visible section.page')).toHaveCount(30) // dn-1: all its pages
+  await expect(page.getByTestId('next-section')).toHaveCount(0)
+})
+
+test('?whole=1 on the url of the text already open loads the rest of it', async ({ page }) => {
+  await page.goto('/dn-1-1/pali')
+  await expect(page.locator('[data-testid="text-tab"]:visible section.page')).toHaveCount(2)
+  await page.evaluate(() => { history.pushState({}, '', '/dn-1-1/pali?whole=1'); window.dispatchEvent(new PopStateEvent('popstate')) }) // in-app: the same key, the query added
+  await expect(page.locator('[data-testid="text-tab"]:visible section.page')).toHaveCount(30)
+  await expect(page.getByTestId('next-section')).toHaveCount(0)
+})
+
+test('?whole=1 stays on while clicking around', async ({ page }) => {
+  await page.goto('/dn-1?whole=1')
+  await expect(page.locator('[data-testid="text-tab"]:visible section.page')).toHaveCount(30)
+  await page.getByTestId('atuwa-link').first().click() // the heading's link to the aṭṭhakathā (an openTab, as the tree and search hits)
+  await expect(page).toHaveURL(/\/atta-dn-1\?whole=1/)
+  await expect(page.locator('[data-testid="text-tab"]:visible section.page')).toHaveCount(40)
+  await expect(page.getByTestId('next-section')).toHaveCount(0)
+})
+
 test('next / previous sutta opens the new sutta at its start (A36)', async ({ page }) => {
   await page.goto('/kn-dhp-1/5-2/pali')
   await expect(entries(page, 'pali').first()).toBeVisible()

@@ -26,6 +26,7 @@ export interface OpenParams {
    * default columns of the settings */
   languageColumn?: boolean
   afterActive?: boolean // a new tab goes next to the active one (opened alongside), not at the end
+  whole?: boolean // all pages of the text at once (a link of the dictionary pane, ?whole=1 in the url)
 }
 export interface Tab {
   uid: number
@@ -35,6 +36,7 @@ export interface Tab {
   entryStart: number
   pageStart: number
   pageEnd: number // exclusive
+  whole: boolean // all pages loaded at once: no pages to wait for as the reader scrolls
   columns: Columns
   lastUsed: number
   language?: 'pali' | 'sinh'
@@ -55,6 +57,9 @@ export const useTabs = defineStore('tabs', () => {
   const openCount = ref(0) // bumped on every openTab so routeSync navigates even when the active key is unchanged
   const activeTab = computed<Tab | undefined>(() => tabList.value[activeInd.value])
   const activeKey = computed(() => activeTab.value?.key || '')
+  // ?whole=1 in the url: texts opened from now on load whole too (a link of the dictionary pane, reading on by the
+  // tree, the atuwa link, the next sutta), until a text url without it
+  const wholeMode = ref(false)
 
   /** v2 getTabColumns; narrow: a column of the columns view too narrow for pāḷi and sinhala side by side */
   function tabColumns(tab?: Tab, narrow = false): Columns {
@@ -80,7 +85,7 @@ export const useTabs = defineStore('tabs', () => {
   }
 
   function newTab(p: OpenParams, columns: Columns): Tab {
-    return { uid: uid++, key: p.key, node: null, eInd: p.eInd || [0, 0], entryStart: 0, pageStart: 0, pageEnd: 0, columns, lastUsed: Date.now(),
+    return { uid: uid++, key: p.key, node: null, eInd: p.eInd || [0, 0], entryStart: 0, pageStart: 0, pageEnd: 0, whole: p.whole ?? wholeMode.value, columns, lastUsed: Date.now(),
       language: p.language, showScanPage: false, scrollY: 0, hWords: p.hWords || null, errorMessage: '', isLoaded: false }
   }
 
@@ -92,10 +97,9 @@ export const useTabs = defineStore('tabs', () => {
       let eInd: EInd = explicitEInd || [node.page_idx, node.entry_idx]
       if (eInd[0] >= node.page_count || eInd[0] < 0) eInd = [node.page_idx, node.entry_idx]
       tab.eInd = eInd
-      tab.entryStart = eInd[1]
-      tab.pageStart = eInd[0]
-      tab.pageEnd = Math.min(eInd[0] + 2, node.page_count)
-      await text.loadRange(node.file, tab.pageStart, tab.pageEnd - 1)
+      if (tab.whole) { tab.entryStart = 0; tab.pageStart = 0; tab.pageEnd = node.page_count }
+      else { tab.entryStart = eInd[1]; tab.pageStart = eInd[0]; tab.pageEnd = Math.min(eInd[0] + 2, node.page_count) }
+      if (tab.pageEnd > tab.pageStart) await text.loadRange(node.file, tab.pageStart, tab.pageEnd - 1)
       tab.isLoaded = true
     } catch (e) {
       tab.errorMessage = `Failed to load ${tab.key}: ${(e as Error).message}`
@@ -205,5 +209,5 @@ export const useTabs = defineStore('tabs', () => {
     Object.assign(tab, patch)
   }
 
-  return { update, closeOthers, closeAll, tabList, activeInd, openCount, activeTab, activeKey, tabColumns, isAtta, hasScans, paliOnly, openTab, replaceActive, closeTab, setActive, findTab, loadNextPage, loadPrevPage, navigate }
+  return { update, closeOthers, closeAll, tabList, activeInd, openCount, activeTab, activeKey, wholeMode, tabColumns, isAtta, hasScans, paliOnly, openTab, replaceActive, closeTab, setActive, findTab, loadNextPage, loadPrevPage, navigate }
 })
