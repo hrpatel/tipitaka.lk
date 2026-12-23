@@ -65,7 +65,7 @@ const hidden = computed(() => (all.value ? 0 : targets.value.length - shownRuns.
 
 function openRun(r: { key: string; items: LinkTarget[] }) {
   const t = r.items[0]
-  tabs.openTab({ key: t.key, eInd: [t.page, t.entry] })
+  tabs.openTab({ key: t.key, eInd: [t.page, t.entry], whole: true })
 }
 
 watch(() => [props.file, props.page, props.entry] as const, async ([f, p, e]) => {

@@ -126,3 +126,32 @@ test('columns: the aṭṭhakathā follows the mūla while scrolling, hovering h
   await panes.nth(1).locator(`.gl[data-g~="${g}"]`).first().hover()
   await expect(panes.nth(0).locator(`.gl[data-g~="${g}"]`).first()).toHaveClass(/gl-hover/)
 })
+
+test('a link of the pane opens the whole text at once, at the linked passage', async ({ page }) => {
+  await page.goto('/dn-1-1/pali')
+  await expect(entries(page, 'pali').first()).toBeVisible()
+  const cell = entries(page, 'pali').filter({ has: page.getByTestId('entry-options') }).first()
+  await cell.hover()
+  await cell.getByTestId('entry-options').click()
+  await page.getByTestId('menu-setting').click() // the pane's paragraph: the Atta tab then shows the links
+  await page.getByTestId('dict-tab-atta').click()
+  const first = page.getByTestId('links-run').first().locator('.entry-text').first()
+  await expect(first).toBeVisible()
+  const linked = (await first.innerText()).replace(/\s+/g, '').slice(0, 20)
+  await page.getByTestId('links-open').first().click()
+  await expect(page).toHaveURL(/[?&]whole=1/) // the url is a direct link to the whole text
+  const tab = page.locator('[data-testid="text-tab"]:visible')
+  await expect(tab.locator('section.page')).toHaveCount(40) // atta-dn-1: every page, not the first two on scroll
+  await expect(tab.getByTestId('next-section')).toHaveCount(0)
+  await expect(tab.getByTestId('load-prev')).toHaveCount(0)
+  // the tab is scrolled to the linked passage (its paragraph at the top of the view, below the bars)
+  await expect.poll(() => page.evaluate(text => {
+    const tab = [...document.querySelectorAll('[data-testid="text-tab"]')].find(e => e.getBoundingClientRect().height > 0)
+    const row = [...tab!.querySelectorAll('[data-eind]')].find(r => (r.querySelector('.entry-text')?.textContent ?? '').replace(/\s+/g, '').startsWith(text))
+    const top = row?.getBoundingClientRect().top ?? -999
+    return top >= 0 && top <= 250
+  }, linked)).toBe(true)
+  await page.reload() // the url opens the whole text again, not two pages
+  await expect(page.locator('[data-testid="text-tab"]:visible section.page')).toHaveCount(40)
+  await expect(page.getByTestId('next-section')).toHaveCount(0)
+})

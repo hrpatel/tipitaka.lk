@@ -109,6 +109,24 @@ const scanSrc = (pageNum: number, lang: 'pali' | 'sinh') => getBJTImageSrc(bjtPa
 const sentinel = ref<HTMLElement>()
 useIntersectionObserver(sentinel, ([e]) => { if (e?.isIntersecting) tabs.loadNextPage(props.tab, 1) }, { threshold: 0.5 })
 
+// a tab loaded whole (a link of the dictionary pane) shows the text from its first page: bring the linked passage into
+// view (a tab opened at the passage itself has pageStart/entryStart = eInd and shows it first)
+async function scrollToPassage(tab: Tab) {
+  await nextTick()
+  const el = root.value?.querySelector<HTMLElement>(`[data-eind="${tab.eInd[0]}-${tab.eInd[1]}"]`)
+  if (!el) return
+  const pane = root.value?.closest<HTMLElement>('[data-pane]')
+  const top = (pane?.getBoundingClientRect().top
+    ?? (document.querySelector('[data-testid="tabs-bar"]') ?? document.querySelector('[data-testid="app-bar"]'))?.getBoundingClientRect().bottom ?? 0) + 8
+  const y = el.getBoundingClientRect().top - top
+  if (pane) pane.scrollTop += y
+  else window.scrollTo(0, window.scrollY + y)
+}
+watch(() => props.tab.isLoaded, loaded => {
+  const tab = props.tab
+  if (loaded && (tab.pageStart !== tab.eInd[0] || tab.entryStart !== tab.eInd[1])) void scrollToPassage(tab)
+}, { immediate: true })
+
 // ---- footnote popover (one per tab, event delegation) ----
 const fn = reactive<{ open: boolean; anchor: HTMLElement | null; text: string; lang: 'pali' | 'sinh' }>({ open: false, anchor: null, text: '', lang: 'pali' })
 const abbr = reactive<{ anchor: HTMLElement | null; text: string }>({ anchor: null, text: '' })

@@ -25,6 +25,7 @@
     "test:sqlite-compat": "bash scripts/sqlite-compat.sh",
     "test:e2e": "npm run build:fixture && npm run build:web && npm run build:web:app && npm run build:web:pitaka && npm run build:web:open && npm run build:server && playwright test -c e2e/playwright.config.ts",
     "build:dict": "tsx build/dict.ts",
+    "pdf": "tsx scripts/make-pdf.ts",
     "check:css": "node scripts/check-css.mjs",
     "check:js": "node scripts/check-js.mjs",
     "check": "bash scripts/check.sh"

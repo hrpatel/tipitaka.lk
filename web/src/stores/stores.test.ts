@@ -8,6 +8,7 @@ import { themeClass } from '@/composables/themes'
 import { useSettings } from './settings'
 import { useTabs } from './tabs'
 import { useTree } from './tree'
+import { useText } from './text'
 import { useBookmarks } from './bookmarks'
 import { useSearch } from './search'
 import { SETTINGS_KEY, BOOKMARKS_KEY, SEARCH_SETTINGS_KEY } from '@shared/constants'
@@ -91,6 +92,29 @@ describe('tabs', () => {
     expect([tabs.tabList.length, tabs.activeInd, tabs.findTab('dn-1-1')]).toEqual([3, 2, 2]) // findTab: most recently used
     tabs.closeTab(2); tabs.closeTab(1); tabs.closeTab(0)
     expect(tabs.activeInd).toBe(-1)
+  })
+  it('a link from the pane opens the whole text at the passage, not two pages', async () => {
+    const tabs = useTabs(), text = useText()
+    const node = (await useTree().getNode('dn-1'))!
+    const t = await tabs.openTab({ key: 'dn-1', eInd: [5, 2], whole: true })
+    expect([t.pageStart, t.entryStart, t.pageEnd]).toEqual([0, 0, node.page_count])
+    expect(t.whole).toBe(true)
+    expect(t.eInd).toEqual([5, 2]) // stays at the linked passage
+    expect(text.getPage('dn-1', 0)).toBeTruthy() // the pages before the passage are loaded too
+    expect(text.getPage('dn-1', node.page_count - 1)).toBeTruthy()
+    expect(src.calls.filter(c => c.name === 'text.entries')).toEqual([{ name: 'text.entries', params: { file: 'dn-1', from: 0, to: node.page_count - 1 } }])
+    await tabs.loadNextPage(t, 1)
+    expect(t.pageEnd).toBe(node.page_count)
+  })
+  it('wholeMode (?whole=1): the texts opened from then on load whole, unless whole: false', async () => {
+    const tabs = useTabs()
+    const node = (await useTree().getNode('dn-1'))!
+    tabs.wholeMode = true // the url had ?whole=1: clicking around stays whole
+    const t = await tabs.openTab({ key: 'dn-1' })
+    expect([t.whole, t.pageStart, t.pageEnd]).toEqual([true, 0, node.page_count])
+    const lazy = await tabs.openTab({ key: 'dn-1-1', whole: false })
+    expect([lazy.whole, lazy.pageEnd]).toEqual([false, 2])
+    tabs.wholeMode = false
   })
   it('closes the least recently used tabs beyond the limit', async () => {
     const tabs = useTabs()

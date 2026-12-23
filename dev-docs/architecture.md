@@ -40,7 +40,8 @@ shared/  pure TS used by web, build and tests (markup parser, beautify, search n
   (v2 did, and opened the dbs writable - see dev-docs/v2-bugs.md). Params are scalar; lists are one string joined
   with `\x1f` and split in SQL with a recursive CTE. Every output column is non-NULL and integers fit int32
   (Android bridge limits). All SQL must run on SQLite 3.9.2 (Android 7) - `npm run test:sqlite-compat`.
-* **One text.db** replaces fts.db + 340 MB of JSON on every platform. The reader fetches only the pages it shows.
+* **One text.db** replaces fts.db + 340 MB of JSON on every platform. The reader fetches only the pages it shows
+  (a link of the dictionary pane, or `?whole=1` in the url, opens its text whole at the linked passage: `openTab({ ..., whole: true })`).
   `entry` rows hold the pali/sinhala pair of one entry; `fts` is a contentless FTS4 table (simple tokenizer)
   over `shared/normalize.ts` text with `docid = entry.id * 2 + lang`. Ranking (`matchinfo('x')`), snippets and
   highlights are computed client side from the raw text.
